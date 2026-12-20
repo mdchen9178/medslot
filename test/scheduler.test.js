@@ -1,0 +1,11 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { bookAppointment, cancelAppointment } = require('../src/scheduler.js');
+const base = () => ({ today:'2026-12-21', doctors:[{id:'d1',name:'Dr A'},{id:'d2',name:'Dr B'}], rooms:[{id:'r1',capacity:1}], bookings:[] });
+const bk = (o={}) => ({ id:'b1', patient:'Pat', doctorId:'d1', roomId:'r1', date:'2026-12-22', slot:'09:00', ...o });
+test('books successfully without mutating input', () => { const s=base(); const r=bookAppointment(s,bk()); assert.equal(r.ok,true); assert.equal(s.bookings.length,0); assert.equal(r.state.bookings.length,1); });
+test('rejects doctor double-booking', () => { const s=bookAppointment(base(),bk()).state; const r=bookAppointment(s,bk({id:'b2',patient:'X'})); assert.equal(r.ok,false); });
+test('rejects room over capacity', () => { const s=bookAppointment(base(),bk()).state; const r=bookAppointment(s,bk({id:'b2',doctorId:'d2'})); assert.equal(r.ok,false); });
+test('rejects past date and missing fields', () => { assert.equal(bookAppointment(base(),bk({date:'2026-12-20'})).ok,false); assert.equal(bookAppointment(base(),bk({patient:''})).ok,false); });
+test('rejects unknown doctor', () => { assert.equal(bookAppointment(base(),bk({doctorId:'nope'})).ok,false); });
+test('cancel frees the slot', () => { const s=bookAppointment(base(),bk()).state; const c=cancelAppointment(s,'b1'); assert.equal(c.ok,true); assert.equal(bookAppointment(c.state,bk({id:'b2'})).ok,true); });
